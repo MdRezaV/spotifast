@@ -3619,6 +3619,7 @@ mod tests {
     #[test]
     fn the_home_podcast_shelf_shows_saved_podcasts_only() {
         let (ctx, mut app) = accessible_app("home-podcasts");
+        app.settings.hide_podcasts = false;
         let view = crate::ui::home::show;
         view_frame(&ctx, &mut app, vec![], view);
         let painted = view_frame(&ctx, &mut app, vec![], view);
@@ -3646,12 +3647,34 @@ mod tests {
         app.backend.shutdown();
     }
 
+    /// The same shelf disappears on request while other music shelves stay.
+    #[test]
+    fn the_home_podcast_shelf_obeys_hide_podcasts() {
+        let (ctx, mut app) = accessible_app("home-podcasts-hidden");
+        let view = crate::ui::home::show;
+        let has = |painted: &[(String, egui::Rect)], wanted: &str| {
+            painted.iter().any(|(text, _)| text == wanted)
+        };
+        view_frame(&ctx, &mut app, vec![], view);
+        let painted = view_frame(&ctx, &mut app, vec![], view);
+        assert!(!has(&painted, "Your podcasts"));
+        assert!(has(&painted, "Your top artists"));
+        app.settings.hide_podcasts = false;
+        let painted = view_frame(&ctx, &mut app, vec![], view);
+        assert!(has(&painted, "Your podcasts"));
+        app.settings.hide_podcasts = true;
+        let painted = view_frame(&ctx, &mut app, vec![], view);
+        assert!(!has(&painted, "Your podcasts"));
+        app.backend.shutdown();
+    }
+
     /// The Home card's Play continues from the place that card shows, even
     /// when another loaded copy of the episode, here in saved episodes,
     /// still holds an older place.
     #[test]
     fn a_home_podcast_card_resumes_from_the_place_it_shows() {
         let (ctx, mut app) = accessible_app("home-podcast-resume");
+        app.settings.hide_podcasts = false;
         let card = app.home.podcasts[0].1[0].clone();
         assert_eq!(card.resume_ms(), Some(1_200_000));
         let mut stale = card.clone();
@@ -4845,6 +4868,43 @@ mod tests {
             .into_iter()
             .map(|(text, _)| text)
             .collect()
+    }
+
+    #[test]
+    fn spotx_patch_settings_are_listed_under_spotx() {
+        use egui::accesskit::{Action as AccessibleAction, Role};
+        let (ctx, mut app) = accessible_app("spotx-settings");
+        app.open(Page::Settings);
+        for label in [
+            "SpotX patches",
+            "Hide podcasts, episodes and audiobooks",
+            "Write diagnostic logs",
+        ] {
+            let text = settings_text(&ctx, &mut app, "SpotX");
+            assert!(text.iter().any(|t| t == label), "missing {label}: {text:?}");
+        }
+        accessible_frame(&ctx, &mut app, vec![]);
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let hide = accessible_node(
+            &tree,
+            "Hide podcasts, episodes and audiobooks",
+            Role::Switch,
+        );
+        accessible_frame(
+            &ctx,
+            &mut app,
+            vec![accessible_action(hide, AccessibleAction::Click, None)],
+        );
+        assert!(!app.settings.hide_podcasts);
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let logs = accessible_node(&tree, "Write diagnostic logs", Role::Switch);
+        accessible_frame(
+            &ctx,
+            &mut app,
+            vec![accessible_action(logs, AccessibleAction::Click, None)],
+        );
+        assert!(app.settings.write_logs);
+        app.backend.shutdown();
     }
 
     #[test]

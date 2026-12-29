@@ -7831,10 +7831,12 @@ impl App {
         self.load_new_releases();
         // The podcast shelf reads from the saved shows. The first page of
         // them is the one the Podcasts shelf of the library asks for.
-        if self.library.shows.loaded_once {
-            self.request_home_episodes(force);
-        } else if !self.library.shows.loading && self.library.shows.error.is_none() {
-            self.load_more(Page::Podcasts);
+        if !self.settings.hide_podcasts {
+            if self.library.shows.loaded_once {
+                self.request_home_episodes(force);
+            } else if !self.library.shows.loading && self.library.shows.error.is_none() {
+                self.load_more(Page::Podcasts);
+            }
         }
     }
 
@@ -7960,6 +7962,9 @@ impl App {
     /// once per Home refresh. Known audiobooks are skipped: librespot cannot
     /// play them.
     fn request_home_episodes(&mut self, force: bool) {
+        if self.settings.hide_podcasts {
+            return;
+        }
         if self.home.podcasts_generation == self.home.generation {
             return;
         }
@@ -35242,6 +35247,7 @@ mod tests {
     fn home_reads_a_few_saved_podcasts_once_per_refresh() {
         use crate::api::models::{Episode, Page as ApiPage, SavedShow};
         let mut app = test_app("home-podcasts");
+        app.settings.hide_podcasts = false;
         let show = |index: usize| Show {
             id: format!("s{index}"),
             uri: format!("spotify:show:s{index}"),
@@ -38781,6 +38787,7 @@ mod tests {
     fn home_podcasts_stay_unfresh_after_a_partial_read_or_an_emptied_shelf() {
         use crate::api::models::{Page as ApiPage, SavedShow};
         let mut app = test_app("home-podcasts-partial");
+        app.settings.hide_podcasts = false;
         let show = |id: &str| Show {
             id: id.into(),
             uri: format!("spotify:show:{id}"),
@@ -38835,6 +38842,7 @@ mod tests {
     fn home_podcasts_are_read_at_most_hourly_unless_refreshed() {
         use crate::api::models::{Page as ApiPage, SavedShow};
         let mut app = test_app("home-podcasts-hourly");
+        app.settings.hide_podcasts = false;
         app.load_home(false);
         app.handle_api(ApiResponse::SavedShows {
             offset: 0,
@@ -38866,6 +38874,36 @@ mod tests {
         // Refresh reads them again.
         app.load_home(true);
         assert_eq!(app.backend.take_home_episode_requests().len(), 1);
+        app.backend.shutdown();
+        let _ = std::fs::remove_dir_all(app.dirs.config.parent().unwrap());
+    }
+
+    /// Hidden Home podcasts stay unrequested even after saved shows load.
+    #[test]
+    fn hidden_home_podcasts_never_request_episodes() {
+        use crate::api::models::{Page as ApiPage, SavedShow};
+        let mut app = test_app("home-podcasts-hidden");
+        app.settings.hide_podcasts = true;
+        app.load_home(false);
+        app.handle_api(ApiResponse::SavedShows {
+            offset: 0,
+            result: Ok(ApiPage {
+                items: vec![SavedShow {
+                    show: Show {
+                        id: "s0".into(),
+                        uri: "spotify:show:s0".into(),
+                        ..Show::default()
+                    },
+                    ..SavedShow::default()
+                }],
+                total: 1,
+                limit: 50,
+                offset: 0,
+                next: None,
+            }),
+        });
+        assert!(app.backend.take_home_episode_requests().is_empty());
+        assert!(app.home.podcasts_asked.is_none());
         app.backend.shutdown();
         let _ = std::fs::remove_dir_all(app.dirs.config.parent().unwrap());
     }

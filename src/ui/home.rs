@@ -52,7 +52,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     new_releases(app, ui);
     recently_played(app, ui);
-    podcasts(app, ui);
+    if !app.settings.hide_podcasts {
+        podcasts(app, ui);
+    }
     top_artists(app, ui);
     top_tracks(app, ui);
     if app.settings.home.recommendations.visible {

@@ -33,7 +33,7 @@ use std::sync::Mutex;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Where the release files are.
-const DOWNLOADS: &str = "https://github.com/crmne/spotifast/releases/download";
+const DOWNLOADS: &str = "https://github.com/MdRezaV/spotifast/releases/download";
 
 type UpdaterCache = Mutex<Option<(crate::settings::ProxyConfig, Updater)>>;
 static UPDATER: UpdaterCache = Mutex::new(None);
@@ -52,7 +52,7 @@ pub const CONFIG: UpdateConfig = UpdateConfig {
     // next one.
     appimage: true,
     ..UpdateConfig::new(
-        "crmne/spotifast",
+        "MdRezaV/spotifast",
         "Spotifast",
         "spotifast",
         env!("CARGO_PKG_VERSION"),
@@ -699,7 +699,7 @@ mod tests {
         assert_eq!(
             flatpak.download(),
             Some(
-                "https://github.com/crmne/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-x86_64.flatpak"
+                "https://github.com/MdRezaV/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-x86_64.flatpak"
             )
         );
         assert_eq!(
@@ -718,7 +718,7 @@ mod tests {
         assert_eq!(
             flatpak_arm.download(),
             Some(
-                "https://github.com/crmne/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-aarch64.flatpak"
+                "https://github.com/MdRezaV/spotifast/releases/download/v0.18.0/spotifast-v0.18.0-aarch64.flatpak"
             )
         );
         assert_eq!(

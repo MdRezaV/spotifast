@@ -454,23 +454,28 @@ pub(crate) fn run() -> eframe::Result<()> {
     let dirs = folders.dirs.clone();
     let window_file = folders.window_file();
     let dirs_ready = dirs.ensure();
+    let mut settings = settings::Settings::load(&dirs.settings_file());
     // Launched from a desktop, stderr goes nowhere; keep the run's log where
     // a bug report can find it, and a line per panic in the panic log (with
-    // any link in its message removed: a URL can carry a token).
-    if let Err(error) = fastframe_log::Logging::new("spotifast", env!("CARGO_PKG_VERSION"))
-        .filter(default_filter)
-        .file(dirs.log_file())
-        // A repeated warning once grew the log to 155 GB (#1233). 10 MiB
-        // holds days of ordinary use and a verbose run's detail, and still
-        // attaches to a GitHub issue (25 MB per file). Past it the file
-        // becomes spotifast.1.log and a new one starts.
-        .max_file_size(10 * 1024 * 1024)
-        .panic_log(dirs.panic_log())
-        .panic_message(fastframe_log::PanicMessage::Redacted(
-            fastframe_log::redact::links,
-        ))
-        .init()
-    {
+    // any link in its message removed: a URL can carry a token). This fork
+    // writes those files only when Settings asks for them.
+    let logging_on = settings.write_logs || cli.verbose;
+    let mut logging = fastframe_log::Logging::new("spotifast", env!("CARGO_PKG_VERSION"))
+        .filter(if logging_on { default_filter } else { "off" });
+    if settings.write_logs {
+        logging = logging
+            .file(dirs.log_file())
+            // A repeated warning once grew the log to 155 GB (#1233). 10 MiB
+            // holds days of ordinary use and a verbose run's detail, and still
+            // attaches to a GitHub issue (25 MB per file). Past it the file
+            // becomes spotifast.1.log and a new one starts.
+            .max_file_size(10 * 1024 * 1024)
+            .panic_log(dirs.panic_log())
+            .panic_message(fastframe_log::PanicMessage::Redacted(
+                fastframe_log::redact::links,
+            ));
+    }
+    if let Err(error) = logging.init() {
         eprintln!("not logging: {error}");
     }
     folders.log();
@@ -484,7 +489,6 @@ pub(crate) fn run() -> eframe::Result<()> {
     {
         log::warn!("unable to set the Dock icon: {error}");
     }
-    let mut settings = settings::Settings::load(&dirs.settings_file());
     // An update an earlier run downloaded installs now, before anything
     // opens, when it installs on its own. The helper relaunches the new
     // version with this launch's link and options; it shows the window,

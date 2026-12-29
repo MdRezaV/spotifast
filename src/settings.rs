@@ -316,6 +316,10 @@ pub struct Settings {
     #[serde(skip_serializing_if = "fastframe_theme::Pair::is_default")]
     pub theme_pair: crate::theme::ThemePair,
     pub home: HomeSettings,
+    /// Hide the podcasts, episodes and audiobooks Home shelf (SpotX-style).
+    pub hide_podcasts: bool,
+    /// Write local diagnostic and panic log files. Off by default in this fork.
+    pub write_logs: bool,
     /// Tint the interface with the colour of the playing album's art.
     pub accent_from_art: bool,
     /// A spectrum or waveform of the playing song behind the player bar.
@@ -523,6 +527,8 @@ impl Default for Settings {
             system_theme_cache: None,
             theme_pair: crate::theme::ThemePair::default(),
             home: HomeSettings::default(),
+            hide_podcasts: true,
+            write_logs: false,
             accent_from_art: true,
             player_bar_vis: PlayerBarVis::Off,
             player_bar_vis_click: true,
@@ -548,8 +554,8 @@ impl Default for Settings {
             tray_icon: TrayIcon::Colour,
             mac_notch_widget: false,
             mac_show_in_dock: true,
-            check_for_updates: true,
-            update_automatically: true,
+            check_for_updates: false,
+            update_automatically: false,
             newest_run: None,
             pinned_contexts: Vec::new(),
             liked_songs_pinned: true,
@@ -705,6 +711,10 @@ impl Settings {
                 settings.migrate_proxy(text);
                 settings.forget_unusable_screen_rate();
                 settings.proxy_password_legacy = !settings.proxy_password.is_empty();
+                // Fork patch: SpotX-style update blocking. Saved "true" values
+                // do not re-enable it.
+                settings.check_for_updates = false;
+                settings.update_automatically = false;
                 settings
             }
             Err(_) => Self::default(),
@@ -1305,6 +1315,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(settings.volume, 12345);
         assert!(!settings.home.made_for_you.visible);
+    }
+
+    /// SpotX-style patches default on/off as the fork intends and old
+    /// settings files get the same defaults for missing fields.
+    #[test]
+    fn spotx_patch_defaults_apply_to_new_and_old_settings_files() {
+        let defaults = Settings::default();
+        assert!(defaults.hide_podcasts);
+        assert!(!defaults.write_logs);
+        assert!(!defaults.check_for_updates);
+        assert!(!defaults.update_automatically);
+
+        let missing: Settings = serde_json::from_str("{}").unwrap();
+        assert!(missing.hide_podcasts);
+        assert!(!missing.write_logs);
+
+        let dir = std::env::temp_dir().join(format!("spotifast-spotx-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("settings.json");
+        std::fs::write(
+            &path,
+            r#"{"check_for_updates":true,"update_automatically":true,"hide_podcasts":false,"write_logs":true}"#,
+        )
+        .unwrap();
+        let loaded = Settings::load(&path);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!loaded.check_for_updates);
+        assert!(!loaded.update_automatically);
+        assert!(!loaded.hide_podcasts);
+        assert!(loaded.write_logs);
     }
 
     /// Earlier versions kept Windows's 1 Hz "hardware default" as MilkDrop's

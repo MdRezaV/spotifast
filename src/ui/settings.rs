@@ -2452,6 +2452,50 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
     }
 
+    let patches = gettext(locale, "SpotX patches");
+    let hide_podcasts = gettext(locale, "Hide podcasts, episodes and audiobooks");
+    let write_logs = gettext(locale, "Write diagnostic logs");
+    let patch_rows = [
+        RowText::new(
+            hide_podcasts.clone(),
+            gettext(
+                locale,
+                "Hides the podcasts shelf on Home and stops loading it.",
+            ),
+        ),
+        RowText::new(
+            write_logs.clone(),
+            gettext(
+                locale,
+                "Keeps local log files for troubleshooting. Nothing is uploaded.",
+            ),
+        ),
+    ];
+    if section_matches(&needle, &patches, &patch_rows) {
+        any_visible = true;
+        section(ui, &palette, &patches, |ui| {
+            filtered_row(ui, &palette, &needle, &patches, &patch_rows[0], |ui| {
+                if widgets::switch(
+                    ui,
+                    &palette,
+                    &hide_podcasts,
+                    &mut app.settings.hide_podcasts,
+                )
+                .changed()
+                {
+                    changed = true;
+                }
+            });
+            filtered_row(ui, &palette, &needle, &patches, &patch_rows[1], |ui| {
+                if widgets::switch(ui, &palette, &write_logs, &mut app.settings.write_logs)
+                    .changed()
+                {
+                    changed = true;
+                }
+            });
+        });
+    }
+
     let updates = gettext(locale, "Updates");
     let update_checks = gettext(locale, "Automatic update checks");
     let update_automatically_label = gettext(locale, "Update automatically");
